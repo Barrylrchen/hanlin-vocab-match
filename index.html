@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="vivid">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>翰林國一英語・互動單字與例句配對</title>
+  <link rel="stylesheet" href="styles.css?v=3" />
+</head>
+<body>
+  <!-- ================= SETUP / LOGIN VIEW ================= -->
+  <div id="setup-view" class="setup-container">
+    <header class="app-header">
+      <div class="title-row">
+        <h1>📖 翰林國一英語・單字例句配對</h1>
+        <span class="badge-sub">115上 Starter ～ Unit 6｜點擊發音・現場 QR Code 派題</span>
+      </div>
+    </header>
+
+    <!-- 老師指定任務橫幅（掃描 QR Code 帶參數進入時顯示） -->
+    <section id="assigned-banner" class="assigned-banner hidden" aria-live="polite">
+      <div class="assigned-info">
+        <span class="assigned-icon">📌</span>
+        <div>
+          <strong id="assigned-title">老師指定練習任務</strong>
+          <p id="assigned-desc" class="assigned-desc"></p>
+        </div>
+      </div>
+      <button type="button" id="btn-unlock-assigned" class="btn btn-outline btn-sm">改為自由選課</button>
+    </section>
+
+    <!-- 學生登入／身分列 -->
+    <section class="card student-card">
+      <div id="student-logged-out" class="student-login-form">
+        <div class="login-title">👤 學生登入（紀錄將存於本機並可下載證書）</div>
+        <div class="login-inputs">
+          <label>班級 <input type="text" id="input-class" placeholder="例：701" maxlength="10" /></label>
+          <label>座號 <input type="text" id="input-seat" placeholder="例：05" maxlength="5" /></label>
+          <label>姓名 <input type="text" id="input-name" placeholder="請輸入姓名" maxlength="20" /></label>
+          <button type="button" id="btn-login" class="btn btn-primary">登入</button>
+        </div>
+      </div>
+      <div id="student-logged-in" class="student-bar hidden">
+        <div class="student-identity">
+          <span class="student-avatar">🎓</span>
+          <span id="student-display" class="student-name-text"></span>
+        </div>
+        <div class="student-actions">
+          <button type="button" id="btn-total-cert" class="btn btn-soft">🏆 學習總證書</button>
+          <button type="button" id="btn-transfer-code" class="btn btn-soft">🔄 換機碼</button>
+          <button type="button" id="btn-logout" class="btn btn-outline">換人／清除</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 測驗設定卡片 -->
+    <section class="card settings-card">
+      <div class="settings-grid">
+        <!-- 測驗範圍 -->
+        <div class="setting-row">
+          <label class="setting-label" for="select-lesson">測驗範圍</label>
+          <div class="setting-control lesson-control">
+            <select id="select-lesson" class="select-input"></select>
+            <button type="button" id="btn-open-import" class="btn btn-outline btn-sm" title="匯入自訂單字課別">＋ 匯入自訂題庫</button>
+          </div>
+        </div>
+
+        <!-- 題號範圍 -->
+        <div class="setting-row">
+          <label class="setting-label">題號範圍</label>
+          <div class="setting-control inline-group">
+            <span>第</span>
+            <input type="number" id="input-from" class="num-input" min="1" value="1" />
+            <span>~</span>
+            <input type="number" id="input-to" class="num-input" min="1" value="29" />
+            <span>題</span>
+            <span id="range-summary" class="muted-note">共 29 題（含例句 29 題）</span>
+          </div>
+        </div>
+
+        <!-- 隨機題數 -->
+        <div class="setting-row">
+          <label class="setting-label" for="input-random">隨機題數</label>
+          <div class="setting-control inline-group">
+            <input type="number" id="input-random" class="num-input wide" min="1" placeholder="留空=全部" />
+            <span class="muted-note">（每次測驗排列順序皆與前一次不同）</span>
+          </div>
+        </div>
+
+        <!-- 測驗模式 -->
+        <div class="setting-row">
+          <span class="setting-label">測驗模式</span>
+          <div class="setting-control seg-group" id="mode-group">
+            <button type="button" class="seg-btn active" data-mode="match">單字配對 <span class="diff-tag diff-basic">基礎</span></button>
+            <button type="button" class="seg-btn" data-mode="fill">例句單字填空 <span class="diff-tag diff-adv">進階</span></button>
+            <button type="button" class="seg-btn" data-mode="type">⌨️ 打字練習 <span class="diff-tag diff-hard">困難</span></button>
+          </div>
+        </div>
+
+        <!-- 發音設定 -->
+        <div class="setting-row">
+          <span class="setting-label">🔊 發音設定</span>
+          <div class="setting-control audio-settings">
+            <div class="seg-group compact" id="tts-engine-group" title="線上自然語音支援所有瀏覽器；若無網路會自動改用本機離線語音">
+              <button type="button" class="seg-btn active" data-engine="online">線上自然語音</button>
+              <button type="button" class="seg-btn" data-engine="local">本機離線語音</button>
+            </div>
+            <div class="seg-group compact" id="rate-group">
+              <button type="button" class="seg-btn active" data-rate="1">正常 1.0x</button>
+              <button type="button" class="seg-btn" data-rate="0.75">慢速 0.75x</button>
+            </div>
+            <div class="seg-group compact" id="accent-group">
+              <button type="button" class="seg-btn active" data-accent="en-US">美式</button>
+              <button type="button" class="seg-btn" data-accent="en-GB">英式</button>
+            </div>
+            <div class="seg-group compact" id="sent-audio-group" title="例句單字填空時的發音方式">
+              <button type="button" class="seg-btn active" data-sentaudio="full">例句完整朗讀</button>
+              <button type="button" class="seg-btn" data-sentaudio="blank">空格靜音防破題</button>
+            </div>
+            <button type="button" id="btn-test-audio" class="btn btn-soft btn-sm">🔊 測試發音</button>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="chk-auto-speak" checked /> 點擊單字卡自動發音
+            </label>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="chk-show-visual" checked /> 🖼️ 具體單字顯示圖片
+            </label>
+          </div>
+        </div>
+
+        <!-- 電子書風格 -->
+        <div class="setting-row">
+          <span class="setting-label">版面風格</span>
+          <div class="setting-control seg-group" id="theme-group">
+            <button type="button" class="seg-btn active" data-theme="vivid">🎨 活潑鮮豔</button>
+            <button type="button" class="seg-btn" data-theme="warm">暖紙護眼</button>
+            <button type="button" class="seg-btn" data-theme="spread">攤開書頁</button>
+            <button type="button" class="seg-btn" data-theme="card">教材紙卡</button>
+          </div>
+        </div>
+
+        <!-- 版面配置 -->
+        <div class="setting-row">
+          <span class="setting-label">版面配置</span>
+          <div class="setting-control inline-group">
+            <div class="seg-group" id="layout-group">
+              <button type="button" class="seg-btn active" data-layout="auto">自動</button>
+              <button type="button" class="seg-btn" data-layout="lr">左右</button>
+              <button type="button" class="seg-btn" data-layout="tb">上下</button>
+            </div>
+            <span class="muted-note">依裝置自動調整每頁題數</span>
+          </div>
+        </div>
+
+        <!-- 字體大小 -->
+        <div class="setting-row">
+          <span class="setting-label">字體大小</span>
+          <div class="setting-control inline-group">
+            <button type="button" id="btn-font-dec" class="btn btn-outline btn-sm">A-</button>
+            <span id="font-size-label" class="font-indicator">17px</span>
+            <button type="button" id="btn-font-inc" class="btn btn-outline btn-sm">A+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="start-row">
+        <button type="button" id="btn-start-quiz" class="btn btn-primary btn-lg">▶ 開始測驗</button>
+      </div>
+    </section>
+
+    <!-- 教師現場產生 QR Code 卡片 -->
+    <section class="card qr-card">
+      <div class="qr-card-header">
+        <div>
+          <h2>📱 教師現場產生 QR Code（學生掃碼立即練習）</h2>
+          <p class="muted-note">現場投影讓學生掃描登入練習網址，或直接鎖定您上方選取的指定課別與單字！</p>
+        </div>
+        <button type="button" id="btn-toggle-qr" class="btn btn-soft">展開／收合 QR 產生器</button>
+      </div>
+
+      <div id="qr-panel" class="qr-panel">
+        <div class="qr-left">
+          <div class="qr-option-group">
+            <span class="qr-sub-label">派題類型：</span>
+            <div class="seg-group" id="qr-type-group">
+              <button type="button" class="seg-btn active" data-qrtype="assigned">指定目前課別與設定</button>
+              <button type="button" class="seg-btn" data-qrtype="custom">指定自選單字</button>
+              <button type="button" class="seg-btn" data-qrtype="home">一般練習首頁</button>
+            </div>
+          </div>
+
+          <!-- 自選單字勾選區 -->
+          <div id="qr-custom-words-box" class="qr-custom-words hidden">
+            <div class="qr-custom-header">
+              <span>請勾選要派給學生的單字（已選 <strong id="qr-custom-count">0</strong> 題）：</span>
+              <div>
+                <button type="button" id="btn-qr-select-all" class="btn btn-outline btn-xs">全選</button>
+                <button type="button" id="btn-qr-clear-all" class="btn btn-outline btn-xs">清除</button>
+              </div>
+            </div>
+            <div id="qr-word-checklist" class="qr-word-checklist"></div>
+          </div>
+
+          <!-- 公開網址前綴（本機 file:// 時特別實用） -->
+          <div class="qr-url-base-row">
+            <label for="input-base-url">公開網址（若已上傳 GitHub Pages 會自動偵測）：</label>
+            <input type="url" id="input-base-url" class="text-input" placeholder="https://你的帳號.github.io/vocab-match/index.html" />
+            <div id="file-protocol-warn" class="warn-note hidden">
+              ⚠️ 目前為本機檔案開啟（<code>file://</code>），手機無法掃描本機路徑。請先將本資料夾上傳至 GitHub Pages，並將公開網址貼在上方即可產生全班可掃描的 QR Code！
+            </div>
+          </div>
+
+          <!-- 生成後的網址預覽 -->
+          <div class="qr-generated-url-row">
+            <input type="text" id="output-qr-url" class="text-input mono" readonly />
+            <button type="button" id="btn-copy-qr-url" class="btn btn-outline btn-sm">📋 複製連結</button>
+          </div>
+          <div id="qr-summary-badge" class="qr-summary-badge"></div>
+        </div>
+
+        <div class="qr-right">
+          <div class="qr-canvas-wrap">
+            <canvas id="qr-canvas-preview" width="210" height="210"></canvas>
+          </div>
+          <div class="qr-right-actions">
+            <button type="button" id="btn-qr-fullscreen" class="btn btn-primary btn-sm">🖥️ 放大投影</button>
+            <button type="button" id="btn-qr-download" class="btn btn-outline btn-sm">⬇️ 下載圖檔</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 本機作答紀錄 -->
+    <section class="card history-card">
+      <div class="history-header">
+        <h2>📋 本機作答紀錄</h2>
+        <span class="muted-note">點選「🏅 證書」可檢視與下載該次測驗證明</span>
+      </div>
+      <div id="history-list" class="history-list">
+        <div class="empty-state">尚無作答紀錄，開始第一次練習吧！</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= QUIZ VIEW ================= -->
+  <div id="quiz-view" class="quiz-container hidden">
+    <!-- 頂部狀態與工具列 -->
+    <header class="quiz-topbar">
+      <div class="topbar-left">
+        <span id="quiz-lesson-tag" class="pill pill-primary">Unit 1</span>
+        <span id="quiz-mode-tag" class="pill pill-accent">單字配對</span>
+        <span id="quiz-page-tag" class="stat-pill">第 1/2 頁</span>
+        <span id="quiz-timer" class="stat-pill mono">00:00</span>
+        <span id="quiz-first-score" class="stat-pill score-pill">首對 0/29</span>
+      </div>
+      <div class="topbar-right">
+        <button type="button" id="btn-quiz-rate" class="tool-btn" title="切換語速">🔊 1.0x</button>
+        <button type="button" id="btn-toggle-zh" class="tool-btn hidden" title="隱藏或顯示例句中文翻譯">隱翻譯</button>
+        <button type="button" id="btn-quiz-theme" class="tool-btn">暖紙</button>
+        <button type="button" id="btn-quiz-layout" class="tool-btn">切上下</button>
+        <button type="button" id="btn-quiz-font-dec" class="tool-btn">A-</button>
+        <button type="button" id="btn-quiz-font-inc" class="tool-btn">A+</button>
+        <button type="button" id="btn-fullscreen" class="tool-btn">全螢幕</button>
+        <button type="button" id="btn-back-setup" class="tool-btn btn-danger-soft">回設定</button>
+      </div>
+    </header>
+
+    <!-- 主作答區（左題目／右單字卡，或上題目／下單字卡） -->
+    <main id="quiz-workspace" class="quiz-workspace layout-lr">
+      <section class="questions-pane" id="questions-pane" aria-label="題目區"></section>
+      <aside class="bank-pane" aria-label="單字卡區">
+        <div class="bank-header">
+          <span>單字卡（可拖曳或點選填入，點 🔊 聽發音）</span>
+          <span id="bank-remaining" class="muted-note"></span>
+        </div>
+        <div id="word-bank" class="word-bank"></div>
+      </aside>
+    </main>
+
+    <!-- 底部控制列 -->
+    <footer class="quiz-footer">
+      <div class="footer-left">
+        <span id="placed-status" class="placed-status">已放置 0 / 15 題</span>
+        <span id="page-feedback" class="page-feedback"></span>
+      </div>
+      <div class="footer-right">
+        <button type="button" id="btn-return-wrong" class="btn btn-outline" disabled>↩ 退回錯卡</button>
+        <button type="button" id="btn-submit-page" class="btn btn-primary">✓ 送出檢查</button>
+        <button type="button" id="btn-next-page" class="btn btn-soft">略過並下一頁 →</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ================= MODALS ================= -->
+  <!-- 1. QR Code 大螢幕投影彈窗 -->
+  <div id="modal-qr-proj" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-qr-proj">
+      <button type="button" class="modal-close" data-close="modal-qr-proj">✕</button>
+      <h2 id="proj-title">📱 掃描 QR Code 開始英語單字練習</h2>
+      <p id="proj-subtitle" class="proj-subtitle"></p>
+      <div class="proj-canvas-wrap">
+        <canvas id="qr-canvas-proj" width="380" height="380"></canvas>
+      </div>
+      <div id="proj-url-text" class="proj-url-text mono"></div>
+      <div class="modal-actions">
+        <button type="button" id="btn-proj-copy" class="btn btn-outline">📋 複製連結</button>
+        <button type="button" id="btn-proj-download" class="btn btn-soft">⬇️ 下載 QR 圖檔</button>
+        <button type="button" class="btn btn-primary" data-close="modal-qr-proj">關閉投影</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 測驗完成總結彈窗 -->
+  <div id="modal-finish" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <button type="button" class="modal-close" data-close="modal-finish">✕</button>
+      <h2>🎉 測驗完成！</h2>
+      <div id="finish-summary" class="finish-summary"></div>
+      <div class="modal-actions">
+        <button type="button" id="btn-finish-cert" class="btn btn-soft">🏅 檢視／下載測驗證明</button>
+        <button type="button" id="btn-finish-retry" class="btn btn-outline">🔄 再練習一次</button>
+        <button type="button" id="btn-finish-home" class="btn btn-primary">返回主頁</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 證書預覽與下載彈窗 -->
+  <div id="modal-cert" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-lg">
+      <button type="button" class="modal-close" data-close="modal-cert">✕</button>
+      <h2 id="cert-modal-title">🏅 學習證明</h2>
+      <div class="cert-canvas-wrap">
+        <canvas id="cert-canvas" width="960" height="640"></canvas>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-download-cert" class="btn btn-primary">⬇️ 下載證書圖片 (PNG)</button>
+        <button type="button" class="btn btn-outline" data-close="modal-cert">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 換機碼彈窗 -->
+  <div id="modal-transfer" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <button type="button" class="modal-close" data-close="modal-transfer">✕</button>
+      <h2>🔄 換機碼（跨裝置備份與還原學習紀錄）</h2>
+      <p class="muted-note">複製下方的換機碼，貼到另一台電腦或平板即可無痛轉移所有作答紀錄。</p>
+      <label class="field-label">目前裝置的換機碼（匯出）：</label>
+      <textarea id="transfer-export" class="code-textarea" rows="3" readonly></textarea>
+      <div class="inline-actions">
+        <button type="button" id="btn-copy-transfer" class="btn btn-soft btn-sm">📋 複製換機碼</button>
+      </div>
+      <hr class="divider" />
+      <label class="field-label">貼上其他裝置的換機碼（匯入合併）：</label>
+      <textarea id="transfer-import" class="code-textarea" rows="3" placeholder="在此貼上換機碼..."></textarea>
+      <div class="modal-actions">
+        <button type="button" id="btn-do-import-transfer" class="btn btn-primary">匯入紀錄</button>
+        <button type="button" class="btn btn-outline" data-close="modal-transfer">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. 匯入自訂題庫彈窗 -->
+  <div id="modal-import-lesson" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-lg">
+      <button type="button" class="modal-close" data-close="modal-import-lesson">✕</button>
+      <h2>＋ 匯入自訂課程單字庫</h2>
+      <p class="muted-note">每行一題，以逗號或 Tab 分隔：<code>英文單字,詞性,中文解釋,英文例句(可選),例句中文(可選)</code>（例句中可用 <code>{{ans}}</code> 標記空格，未標記則自動替換該單字）。</p>
+      <label class="field-label">課別名稱：</label>
+      <input type="text" id="import-lesson-title" class="text-input" placeholder="例：國一下 Unit 1｜學校社團" />
+      <label class="field-label">單字與例句內容（CSV / Tab）：</label>
+      <textarea id="import-lesson-text" class="code-textarea" rows="7" placeholder="club,n.,社團,I want to join the music {{ans}}.,我想加入音樂社。&#10;guitar,n.,吉他,She plays the {{ans}} very well.,她吉他彈得很好。"></textarea>
+      <div class="modal-actions">
+        <button type="button" id="btn-save-custom-lesson" class="btn btn-primary">儲存並新增至課別清單</button>
+        <button type="button" class="btn btn-outline" data-close="modal-import-lesson">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 通知 -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="lib/qrcode.min.js?v=3"></script>
+  <script src="data/lessons.js?v=3"></script>
+  <script src="data/word-visuals.js?v=3"></script>
+  <script src="app.js?v=3"></script>
+</body>
+</html>
