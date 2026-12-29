@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>115翰林國一英文闖關單元｜聽說讀寫四關卡</title>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <title>115翰林國一英文尋寶地圖｜海盜船闖關冒險</title>
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <!-- ================= SETUP / LOGIN VIEW ================= -->
   <div id="setup-view" class="setup-container">
     <header class="app-header">
       <div class="title-row">
-        <h1>🗺️ 115 翰林國一英文闖關單元</h1>
+        <h1>🗺️ 115 翰林國一英文尋寶地圖</h1>
         <div class="header-right-pills">
           <span id="grand-stars-badge" class="badge-stars">⭐ 0 / 84 顆星</span>
-          <span class="badge-sub">Starter ～ Unit 6｜聽・說・讀・寫 四關卡</span>
+          <span class="badge-sub">過關開啟寶藏箱・收集全單元寶藏！</span>
         </div>
       </div>
     </header>
@@ -55,28 +55,95 @@
       </div>
     </section>
 
-    <!-- 🗺️ 闖關主大廳：各課大關卡地圖 + 本課 4 個聽說讀寫小關卡 -->
-    <section class="card lobby-map-card">
-      <div class="lobby-section-head">
-        <h2>🗺️ 選擇課別大關卡（每課含 4 個聽說讀寫小關卡）</h2>
-        <span class="muted-note">點選課別卡片切換目前挑戰單元，滿星為每課 12 顆星</span>
-      </div>
-      <div id="lesson-map-grid" class="lesson-map-grid"></div>
-
-      <div class="lobby-stages-wrap">
-        <div class="lobby-section-head">
-          <h2 id="current-lesson-stage-title">🎮 Unit 1 — 四大聽說讀寫闖關任務</h2>
-          <span id="current-lesson-stars-pill" class="pill pill-primary">⭐ 0 / 12 顆星</span>
+    <!-- 🗺️ 尋寶藏寶圖主大廳（海盜船航行 → 飛入沙灘 → 4 座寶藏箱開箱 → 插骷髏海盜旗佔領） -->
+    <section class="card treasure-lobby-card">
+      <!-- 層級 1：大海藏寶圖（各課島嶼 + 可航行海盜船 + 已佔領骷髏旗） -->
+      <div id="map-world-screen" class="ocean-map-board world-screen">
+        <div class="ocean-map-header">
+          <div>
+            <h2>🗺️ 115上 英文尋寶海圖 — 點選島嶼啟航！</h2>
+            <p class="ocean-hint">點選任一課別島嶼，海盜船就會航行靠岸並飛入沙灘！完成該島 4 座寶箱即可插上 🏴‍☠️ 骷髏海盜旗佔領！</p>
+          </div>
+          <span class="ocean-legend">🏴‍☠️＝全關卡佔領</span>
         </div>
-        <div id="stage-cards-grid" class="stage-cards-grid"></div>
+        <div id="ocean-stage" class="ocean-stage">
+          <div id="pirate-ship" class="pirate-ship" aria-hidden="true">
+            <svg viewBox="0 0 64 60" width="58" height="54">
+              <!-- Mast & Pirate Sail -->
+              <rect x="30" y="8" width="3.5" height="32" fill="#78350f"/>
+              <path d="M33 10 Q52 18 33 34 Z" fill="#fffbeb" stroke="#92400e" stroke-width="1.8"/>
+              <path d="M30 14 Q16 21 30 32 Z" fill="#fef3c7" stroke="#92400e" stroke-width="1.6"/>
+              <!-- Tiny Skull Flag on top -->
+              <rect x="33" y="6" width="14" height="8" rx="1" fill="#111827"/>
+              <circle cx="40" cy="10" r="2.2" fill="#ffffff"/>
+              <!-- Hull -->
+              <path d="M10 38 L54 38 L47 50 Q32 54 17 50 Z" fill="#92400e" stroke="#451a03" stroke-width="2.2"/>
+              <rect x="14" y="40" width="36" height="3.5" fill="#f59e0b"/>
+              <!-- Sea ripple -->
+              <path d="M8 53 Q20 50 32 53 T56 53" fill="none" stroke="#e0f2fe" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div id="lesson-map-grid" class="world-islands-grid"></div>
+        </div>
+      </div>
+
+      <!-- 層級 2：島嶼沙灘畫面（藍天海浪椰子樹＋沙灘上 4 座寶藏箱＋開蓋動畫＋佔領骷髏旗） -->
+      <div id="map-island-screen" class="beach-map-board island-screen hidden">
+        <div class="beach-sky-header">
+          <div class="island-head-left">
+            <button type="button" id="btn-back-world-map" class="btn btn-soft btn-sm">⛵ 返回尋寶海圖</button>
+            <div>
+              <h2 id="current-lesson-stage-title">🏝️ Unit 1｜人物、家庭與職業</h2>
+              <p class="beach-hint">歡迎登上沙灘！點選沙灘上的寶藏箱開啟蓋子並選擇難度挑戰！</p>
+            </div>
+          </div>
+          <div class="treasure-status-right">
+            <span id="current-lesson-stars-pill" class="badge-stars">⭐ 0 / 12 顆星</span>
+            <span id="current-lesson-chests-pill" class="chest-count-pill">🧰 已開啟 0 / 4 箱</span>
+          </div>
+        </div>
+
+        <!-- 海浪分界裝飾 + 佔領骷髏旗 -->
+        <div class="beach-shoreline">
+          <span class="beach-palm left" aria-hidden="true">🌴</span>
+          <div id="beach-captured-flag" class="beach-captured-flag hidden"></div>
+          <span class="beach-palm right" aria-hidden="true">🌴</span>
+        </div>
+
+        <!-- 金色沙灘上的 4 座寶藏箱 -->
+        <div class="treasure-trail-wrap beach-sand-area">
+          <svg class="treasure-path-svg" viewBox="0 0 900 180" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M 90 120 Q 225 25, 340 100 T 580 85 T 810 105" fill="none" stroke="#92400e" stroke-width="5" stroke-dasharray="10 10" stroke-linecap="round" opacity="0.45" />
+          </svg>
+          <div id="stage-cards-grid" class="treasure-chests-row"></div>
+        </div>
+
+        <!-- 選中寶藏箱後的簡潔難度選擇列 -->
+        <div id="chest-launch-bar" class="chest-launch-bar hidden"></div>
+      </div>
+
+      <!-- 底部折疊工具列 -->
+      <div class="lobby-tools-bar">
+        <button type="button" id="btn-toggle-qr-card" class="btn btn-soft btn-sm">📱 教師現場 QR Code 派題</button>
+        <button type="button" id="btn-toggle-settings" class="btn btn-outline btn-sm">⚙️ 進階設定（發音／風格／範圍）</button>
+        <button type="button" id="btn-toggle-history" class="btn btn-outline btn-sm">📋 本機作答紀錄</button>
       </div>
     </section>
 
-    <!-- 測驗設定卡片 -->
-    <section class="card settings-card">
+    <!-- 鏡頭從遠處飛到島嶼沙灘的過場動畫遮罩 -->
+    <div id="map-portal-overlay" class="map-portal-overlay hidden" aria-hidden="true">
+      <div class="fly-beach-scene">
+        <div class="fly-clouds">☁️ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ☁️</div>
+        <div class="fly-island-zoom">🏝️</div>
+        <div id="portal-label" class="portal-label">海盜船靠岸中，飛向沙灘...</div>
+      </div>
+    </div>
+
+    <!-- 測驗設定卡片（預設收合，點上方工具鈕展開） -->
+    <section id="settings-card-section" class="card settings-card hidden">
       <div class="settings-card-head">
         <h2>⚙️ 進階設定（第 1 關細部範圍、發音與版面風格）</h2>
-        <button type="button" id="btn-toggle-settings" class="btn btn-outline btn-sm">收合／展開設定</button>
+        <button type="button" id="btn-close-settings" class="btn btn-outline btn-sm">收合</button>
       </div>
       <div id="settings-body" class="settings-body">
       <div class="settings-grid">
@@ -192,8 +259,8 @@
       </div>
     </section>
 
-    <!-- 教師現場產生 QR Code 卡片 -->
-    <section class="card qr-card">
+    <!-- 教師現場產生 QR Code 卡片（預設收合，點上方工具鈕展開） -->
+    <section id="qr-card-section" class="card qr-card hidden">
       <div class="qr-card-header">
         <div>
           <h2>📱 教師現場產生 QR Code（學生掃碼立即練習）</h2>
@@ -269,8 +336,8 @@
       </div>
     </section>
 
-    <!-- 本機作答紀錄 -->
-    <section class="card history-card">
+    <!-- 本機作答紀錄（預設收合，點上方工具鈕展開） -->
+    <section id="history-card-section" class="card history-card hidden">
       <div class="history-header">
         <h2>📋 本機作答紀錄</h2>
         <span class="muted-note">點選「🏅 證書」可檢視與下載該次測驗證明</span>
@@ -424,13 +491,13 @@
   <!-- Toast 通知 -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="lib/qrcode.min.js?v=4"></script>
-  <script src="data/lessons.js?v=4"></script>
-  <script src="data/word-visuals.js?v=4"></script>
-  <script src="progress.js?v=4"></script>
-  <script src="listening.js?v=4"></script>
-  <script src="speaking.js?v=4"></script>
-  <script src="sentence.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="lib/qrcode.min.js?v=6"></script>
+  <script src="data/lessons.js?v=6"></script>
+  <script src="data/word-visuals.js?v=6"></script>
+  <script src="progress.js?v=6"></script>
+  <script src="listening.js?v=6"></script>
+  <script src="speaking.js?v=6"></script>
+  <script src="sentence.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
