@@ -3,16 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>翰林國一英語・互動單字與例句配對</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <title>115翰林國一英文闖關單元｜聽說讀寫四關卡</title>
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <!-- ================= SETUP / LOGIN VIEW ================= -->
   <div id="setup-view" class="setup-container">
     <header class="app-header">
       <div class="title-row">
-        <h1>📖 翰林國一英語・單字例句配對</h1>
-        <span class="badge-sub">115上 Starter ～ Unit 6｜點擊發音・現場 QR Code 派題</span>
+        <h1>🗺️ 115 翰林國一英文闖關單元</h1>
+        <div class="header-right-pills">
+          <span id="grand-stars-badge" class="badge-stars">⭐ 0 / 84 顆星</span>
+          <span class="badge-sub">Starter ～ Unit 6｜聽・說・讀・寫 四關卡</span>
+        </div>
       </div>
     </header>
 
@@ -52,8 +55,30 @@
       </div>
     </section>
 
+    <!-- 🗺️ 闖關主大廳：各課大關卡地圖 + 本課 4 個聽說讀寫小關卡 -->
+    <section class="card lobby-map-card">
+      <div class="lobby-section-head">
+        <h2>🗺️ 選擇課別大關卡（每課含 4 個聽說讀寫小關卡）</h2>
+        <span class="muted-note">點選課別卡片切換目前挑戰單元，滿星為每課 12 顆星</span>
+      </div>
+      <div id="lesson-map-grid" class="lesson-map-grid"></div>
+
+      <div class="lobby-stages-wrap">
+        <div class="lobby-section-head">
+          <h2 id="current-lesson-stage-title">🎮 Unit 1 — 四大聽說讀寫闖關任務</h2>
+          <span id="current-lesson-stars-pill" class="pill pill-primary">⭐ 0 / 12 顆星</span>
+        </div>
+        <div id="stage-cards-grid" class="stage-cards-grid"></div>
+      </div>
+    </section>
+
     <!-- 測驗設定卡片 -->
     <section class="card settings-card">
+      <div class="settings-card-head">
+        <h2>⚙️ 進階設定（第 1 關細部範圍、發音與版面風格）</h2>
+        <button type="button" id="btn-toggle-settings" class="btn btn-outline btn-sm">收合／展開設定</button>
+      </div>
+      <div id="settings-body" class="settings-body">
       <div class="settings-grid">
         <!-- 測驗範圍 -->
         <div class="setting-row">
@@ -162,7 +187,8 @@
       </div>
 
       <div class="start-row">
-        <button type="button" id="btn-start-quiz" class="btn btn-primary btn-lg">▶ 開始測驗</button>
+        <button type="button" id="btn-start-quiz" class="btn btn-primary btn-lg">▶ 開始第 1 關（單字測驗）</button>
+      </div>
       </div>
     </section>
 
@@ -181,10 +207,25 @@
           <div class="qr-option-group">
             <span class="qr-sub-label">派題類型：</span>
             <div class="seg-group" id="qr-type-group">
-              <button type="button" class="seg-btn active" data-qrtype="assigned">指定目前課別與設定</button>
-              <button type="button" class="seg-btn" data-qrtype="custom">指定自選單字</button>
-              <button type="button" class="seg-btn" data-qrtype="home">一般練習首頁</button>
+              <button type="button" class="seg-btn active" data-qrtype="assigned">指定目前課別與關卡</button>
+              <button type="button" class="seg-btn" data-qrtype="custom">指定自選單字（第1關）</button>
+              <button type="button" class="seg-btn" data-qrtype="home">闖關大廳首頁</button>
             </div>
+          </div>
+
+          <div id="qr-stage-row" class="qr-option-group">
+            <span class="qr-sub-label">指定關卡：</span>
+            <select id="select-qr-stage" class="select-input compact-select">
+              <option value="vocab">📖 第 1 關：單字測驗（讀寫）</option>
+              <option value="listening">🎧 第 2 關：聽力挑戰</option>
+              <option value="speaking">🎙️ 第 3 關：口說闖關</option>
+              <option value="sentence">✍️ 第 4 關：造句積木</option>
+            </select>
+            <select id="select-qr-diff" class="select-input compact-select">
+              <option value="basic">🟢 基礎</option>
+              <option value="advanced">🟠 進階</option>
+              <option value="hard">🔴 困難</option>
+            </select>
           </div>
 
           <!-- 自選單字勾選區 -->
@@ -289,6 +330,11 @@
     </footer>
   </div>
 
+  <!-- ================= STAGE 2 / 3 / 4 VIEWS ================= -->
+  <div id="stage-listening-view" class="stage-view hidden"></div>
+  <div id="stage-speaking-view" class="stage-view hidden"></div>
+  <div id="stage-sentence-view" class="stage-view hidden"></div>
+
   <!-- ================= MODALS ================= -->
   <!-- 1. QR Code 大螢幕投影彈窗 -->
   <div id="modal-qr-proj" class="modal-backdrop hidden" role="dialog" aria-modal="true">
@@ -378,9 +424,13 @@
   <!-- Toast 通知 -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="lib/qrcode.min.js?v=3"></script>
-  <script src="data/lessons.js?v=3"></script>
-  <script src="data/word-visuals.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="lib/qrcode.min.js?v=4"></script>
+  <script src="data/lessons.js?v=4"></script>
+  <script src="data/word-visuals.js?v=4"></script>
+  <script src="progress.js?v=4"></script>
+  <script src="listening.js?v=4"></script>
+  <script src="speaking.js?v=4"></script>
+  <script src="sentence.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
