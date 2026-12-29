@@ -263,13 +263,18 @@
     }, 40);
   }
 
-  function speakText(text, btnEl) {
+  function speakText(text, btnEl, rateOverride) {
     if (!text) return;
     stopAllAudio();
     const mySession = karaokeSessionId;
     if (btnEl) btnEl.classList.add('speaking');
+    const savedRate = state.prefs.rate;
+    if (typeof rateOverride === 'number' && rateOverride > 0) {
+      state.prefs.rate = rateOverride;
+    }
 
     const finish = () => {
+      state.prefs.rate = savedRate;
       if (mySession !== karaokeSessionId) return;
       if (btnEl) btnEl.classList.remove('speaking');
     };
@@ -521,6 +526,169 @@
       $('student-logged-in').classList.add('hidden');
     }
     renderHistory();
+    renderAdventureLobby();
+  }
+
+  /* ==================== ADVENTURE LOBBY (WORLD MAP + 4 STAGES) ==================== */
+  const STAGE_DEFS = [
+    {
+      id: 'vocab',
+      icon: '📖',
+      title: '第 1 關・單字測驗（讀寫）',
+      desc: '基礎配對／進階例句填空＋卡拉OK朗誦／困難鍵盤打字',
+      subLabels: { basic: '配對', advanced: '填空', hard: '打字' }
+    },
+    {
+      id: 'listening',
+      icon: '🎧',
+      title: '第 2 關・聽力挑戰（聽）',
+      desc: '基礎聽單字／進階聽課本短句選中文／困難純英辨識',
+      subLabels: { basic: '單字', advanced: '短句', hard: '純英' }
+    },
+    {
+      id: 'speaking',
+      icon: '🎙️',
+      title: '第 3 關・口說闖關（說）',
+      desc: '基礎跟讀／進階見字讀音／困難短句朗讀（附自我檢核）',
+      subLabels: { basic: '跟讀', advanced: '讀音', hard: '短句' }
+    },
+    {
+      id: 'sentence',
+      icon: '✍️',
+      title: '第 4 關・造句積木（寫）',
+      desc: '基礎簡短句／進階課本例句／困難無翻譯＋干擾詞',
+      subLabels: { basic: '短句', advanced: '標準', hard: '干擾' }
+    }
+  ];
+
+  function ensureStudentGuest() {
+    if (!state.student) {
+      const name = $('input-name').value.trim();
+      state.student = name
+        ? { cls: $('input-class').value.trim(), seat: $('input-seat').value.trim(), name }
+        : { cls: '', seat: '', name: '訪客同學' };
+      saveStudent();
+      renderStudentBar();
+    }
+  }
+
+  function launchStage(stageId, diff) {
+    ensureStudentGuest();
+    const lesson = getLessonById(state.prefs.lessonId);
+    if (stageId === 'vocab') {
+      state.prefs.mode = diff === 'hard' ? 'type' : diff === 'advanced' ? 'fill' : 'match';
+      savePrefs();
+      applyThemeAndFont();
+      startQuiz();
+      return;
+    }
+
+    stopAllAudio();
+    $('setup-view').classList.add('hidden');
+    $('quiz-view').classList.add('hidden');
+    $('stage-listening-view').classList.add('hidden');
+    $('stage-speaking-view').classList.add('hidden');
+    $('stage-sentence-view').classList.add('hidden');
+
+    if (stageId === 'listening' && window.ListeningStage) {
+      const el = $('stage-listening-view');
+      el.classList.remove('hidden');
+      window.ListeningStage.start(lesson, diff || 'basic', el);
+    } else if (stageId === 'speaking' && window.SpeakingStage) {
+      const el = $('stage-speaking-view');
+      el.classList.remove('hidden');
+      window.SpeakingStage.start(lesson, diff || 'basic', el);
+    } else if (stageId === 'sentence' && window.SentenceStage) {
+      const el = $('stage-sentence-view');
+      el.classList.remove('hidden');
+      window.SentenceStage.start(lesson, diff || 'basic', el);
+    } else {
+      showToast('關卡模組載入中，請稍候重試！');
+      $('setup-view').classList.remove('hidden');
+    }
+  }
+
+  function renderAdventureLobby() {
+    if (!window.StageHost) return;
+    const all = getAllLessons();
+    const coreIds = (window.BUILTIN_LESSONS || []).map(l => l.id);
+    const grandStars = window.StageHost.getGrandTotalStars(coreIds);
+    const grandMax = coreIds.length * 12;
+    const badge = $('grand-stars-badge');
+    if (badge) badge.textContent = `⭐ ${grandStars} / ${grandMax} 顆星`;
+
+    // Render World Map (each lesson = major world)
+    const mapGrid = $('lesson-map-grid');
+    if (mapGrid) {
+      mapGrid.innerHTML = '';
+      all.forEach(lesson => {
+        const stars = window.StageHost.getLessonTotalStars(lesson.id);
+        const isActive = lesson.id === state.prefs.lessonId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lesson-world-card' + (isActive ? ' active' : '');
+        const subTitle = lesson.title.includes('｜') ? lesson.title.split('｜')[1] : `${lesson.items.length}題`;
+        const dotLabels = [
+          { id: 'vocab', lbl: '讀' },
+          { id: 'listening', lbl: '聽' },
+          { id: 'speaking', lbl: '說' },
+          { id: 'sentence', lbl: '寫' }
+        ];
+        const dotsHtml = dotLabels.map(d => {
+          const cleared = window.StageHost.getStageProgress(lesson.id, d.id).bestStars > 0;
+          return `<span class="world-dot ${cleared ? 'cleared' : ''}">${d.lbl}</span>`;
+        }).join('');
+
+        btn.innerHTML = `
+          <div class="world-top">
+            <span class="world-name">${escHtml(lesson.shortTitle)}</span>
+            <span class="world-stars">⭐ ${stars}/12</span>
+          </div>
+          <div class="world-sub">${escHtml(subTitle)}</div>
+          <div class="world-dots">${dotsHtml}</div>
+        `;
+        btn.addEventListener('click', () => {
+          $('select-lesson').value = lesson.id;
+          onLessonChanged(true);
+        });
+        mapGrid.appendChild(btn);
+      });
+    }
+
+    // Render 4 Mini-Stage Cards for currently selected lesson
+    const curLesson = getLessonById(state.prefs.lessonId);
+    const curTotal = window.StageHost.getLessonTotalStars(curLesson.id);
+    const titleEl = $('current-lesson-stage-title');
+    if (titleEl) titleEl.textContent = `🎮 ${curLesson.title} — 四大聽說讀寫小關卡`;
+    const pillEl = $('current-lesson-stars-pill');
+    if (pillEl) pillEl.textContent = `⭐ ${curTotal} / 12 顆星`;
+
+    const grid = $('stage-cards-grid');
+    if (grid) {
+      grid.innerHTML = '';
+      STAGE_DEFS.forEach(st => {
+        const prog = window.StageHost.getStageProgress(curLesson.id, st.id);
+        const box = document.createElement('div');
+        box.className = 'stage-card-box';
+        box.innerHTML = `
+          <div class="stage-card-top">
+            <span class="stage-card-icon">${st.icon}</span>
+            <span class="stage-card-stars" title="最高獲得星數">${window.StageHost.renderStarsText(prog.bestStars, 3)}</span>
+          </div>
+          <div class="stage-card-title">${escHtml(st.title)}</div>
+          <div class="stage-card-desc">${escHtml(st.desc)}</div>
+          <div class="stage-diff-btns">
+            <button type="button" class="stage-go-btn basic" data-stage="${st.id}" data-diff="basic">🟢 基礎<small>${st.subLabels.basic}</small></button>
+            <button type="button" class="stage-go-btn advanced" data-stage="${st.id}" data-diff="advanced">🟠 進階<small>${st.subLabels.advanced}</small></button>
+            <button type="button" class="stage-go-btn hard" data-stage="${st.id}" data-diff="hard">🔴 困難<small>${st.subLabels.hard}</small></button>
+          </div>
+        `;
+        box.querySelectorAll('.stage-go-btn').forEach(b => {
+          b.addEventListener('click', () => launchStage(b.dataset.stage, b.dataset.diff));
+        });
+        grid.appendChild(box);
+      });
+    }
   }
 
   function populateLessonSelect() {
@@ -557,6 +725,7 @@
     updateRangeSummary();
     rebuildQrWordChecklist();
     updateQrPreview();
+    renderAdventureLobby();
   }
 
   function updateRangeSummary() {
@@ -585,7 +754,7 @@
       const row = document.createElement('div');
       row.className = 'history-item';
       const pct = rec.total ? Math.round((rec.firstCorrect / rec.total) * 100) : 0;
-      const modeLabel = getModeLabel(rec.mode);
+      const modeLabel = rec.stageLabel ? `${rec.stageLabel}` : getModeLabel(rec.mode);
       row.innerHTML = `
         <div class="history-meta">
           <span class="pill pill-primary">${escHtml(rec.lessonShort)}</span>
@@ -649,39 +818,54 @@
     const base = (baseInput || fallbackBase).split('?')[0];
 
     const lesson = getLessonById(state.prefs.lessonId);
-    const modeLabel = getModeLabel(state.prefs.mode);
+    const qrStage = ($('select-qr-stage') && $('select-qr-stage').value) || 'vocab';
+    const qrDiff = ($('select-qr-diff') && $('select-qr-diff').value) || 'basic';
+    const diffName = (window.StageHost && window.StageHost.DIFF_LABELS[qrDiff]) || '基礎';
+    const stageNames = { vocab: '第1關 單字測驗', listening: '第2關 聽力挑戰', speaking: '第3關 口說闖關', sentence: '第4關 造句積木' };
 
     if (state.qr.type === 'home') {
       return {
         url: base,
-        summary: '🌐 一般練習首頁（學生掃碼後可自行選擇課別與模式）'
+        summary: '🌐 闖關大廳首頁（學生掃碼後可自由選擇課別與 4 大關卡）'
       };
     }
 
     const params = new URLSearchParams();
     params.set('lesson', lesson.id);
-    params.set('mode', state.prefs.mode);
 
     if (state.qr.type === 'custom') {
+      params.set('stage', 'vocab');
+      params.set('mode', state.prefs.mode);
       const ids = Array.from(state.qr.selectedIds).sort((a, b) => a - b);
       if (ids.length) params.set('ids', ids.join(','));
       return {
         url: `${base}?${params.toString()}`,
-        summary: `📌 指定自選單字：${lesson.shortTitle}（共 ${ids.length} 題）・${modeLabel}`
+        summary: `📌 指定自選單字：${lesson.shortTitle}（共 ${ids.length} 題）・${getModeLabel(state.prefs.mode)}`
       };
     }
 
     // assigned
-    const from = Math.max(1, parseInt($('input-from').value, 10) || 1);
-    const to = Math.max(from, parseInt($('input-to').value, 10) || lesson.items.length);
-    const count = parseInt($('input-random').value, 10) || 0;
-    params.set('from', from);
-    params.set('to', to);
-    if (count > 0) params.set('count', count);
-    const countText = count > 0 ? `・隨機 ${count} 題` : '';
+    params.set('stage', qrStage);
+    params.set('diff', qrDiff);
+    if (qrStage === 'vocab') {
+      const from = Math.max(1, parseInt($('input-from').value, 10) || 1);
+      const to = Math.max(from, parseInt($('input-to').value, 10) || lesson.items.length);
+      const count = parseInt($('input-random').value, 10) || 0;
+      const modeForDiff = qrDiff === 'hard' ? 'type' : qrDiff === 'advanced' ? 'fill' : 'match';
+      params.set('mode', modeForDiff);
+      params.set('from', from);
+      params.set('to', to);
+      if (count > 0) params.set('count', count);
+      const countText = count > 0 ? `・隨機 ${count} 題` : '';
+      return {
+        url: `${base}?${params.toString()}`,
+        summary: `📌 指定課程：${lesson.shortTitle}（第 ${from}～${to} 題${countText}）・${getModeLabel(modeForDiff)}`
+      };
+    }
+
     return {
       url: `${base}?${params.toString()}`,
-      summary: `📌 指定課程：${lesson.shortTitle}（第 ${from}～${to} 題${countText}）・${modeLabel}`
+      summary: `📌 指定闖關：${lesson.shortTitle}・${stageNames[qrStage] || qrStage}（${diffName}）`
     };
   }
 
@@ -729,8 +913,12 @@
     if (!all.some(l => l.id === lessonId)) return;
 
     const lesson = getLessonById(lessonId);
+    const rawStage = params.get('stage') || 'vocab';
+    const rawDiff = params.get('diff') || 'basic';
     const rawMode = params.get('mode');
-    const mode = (rawMode === 'fill' || rawMode === 'type') ? rawMode : 'match';
+    const mode = (rawMode === 'fill' || rawMode === 'type')
+      ? rawMode
+      : (rawDiff === 'hard' ? 'type' : rawDiff === 'advanced' ? 'fill' : 'match');
     const idsParam = params.get('ids');
     const from = Math.max(1, Math.min(lesson.items.length, parseInt(params.get('from'), 10) || 1));
     const to = Math.max(from, Math.min(lesson.items.length, parseInt(params.get('to'), 10) || lesson.items.length));
@@ -741,7 +929,7 @@
       ids = idsParam.split(',').map(x => parseInt(x, 10)).filter(n => !isNaN(n));
     }
 
-    state.assignedTask = { lessonId, from, to, count, mode, ids };
+    state.assignedTask = { lessonId, stage: rawStage, diff: rawDiff, from, to, count, mode, ids };
     state.prefs.lessonId = lessonId;
     state.prefs.mode = mode;
 
@@ -750,13 +938,18 @@
     $('input-from').value = from;
     $('input-to').value = to;
     $('input-random').value = count > 0 ? count : '';
+    if ($('select-qr-stage')) $('select-qr-stage').value = rawStage;
+    if ($('select-qr-diff')) $('select-qr-diff').value = rawDiff;
     applyThemeAndFont();
     updateRangeSummary();
 
-    const modeLabel = getModeLabel(mode);
-    const desc = ids && ids.length
-      ? `${lesson.title}｜老師自選 ${ids.length} 題｜模式：${modeLabel}`
-      : `${lesson.title}｜第 ${from}～${to} 題${count > 0 ? `（隨機 ${count} 題）` : ''}｜模式：${modeLabel}`;
+    const stageLabels = { vocab: '第 1 關・單字測驗', listening: '第 2 關・聽力挑戰', speaking: '第 3 關・口說闖關', sentence: '第 4 關・造句積木' };
+    const diffLabel = (window.StageHost && window.StageHost.DIFF_LABELS[rawDiff]) || '基礎';
+    const desc = rawStage !== 'vocab'
+      ? `${lesson.title}｜${stageLabels[rawStage] || rawStage}（${diffLabel}）— 點下方該關卡按鈕即可開始！`
+      : (ids && ids.length
+        ? `${lesson.title}｜老師自選 ${ids.length} 題｜模式：${getModeLabel(mode)}`
+        : `${lesson.title}｜第 ${from}～${to} 題${count > 0 ? `（隨機 ${count} 題）` : ''}｜模式：${getModeLabel(mode)}`);
     $('assigned-desc').textContent = desc;
     $('assigned-banner').classList.remove('hidden');
   }
@@ -1426,7 +1619,25 @@
     state.records.push(rec);
     saveRecords();
     state.lastFinishedRecord = rec;
+
+    // Also record Stage 1 stars in StageHost
+    if (window.StageHost) {
+      const diffKey = qz.mode === 'type' ? 'hard' : qz.mode === 'fill' ? 'advanced' : 'basic';
+      window.StageHost.saveStageResult({
+        lessonId: qz.lesson.id,
+        lessonShort: qz.lesson.shortTitle,
+        lessonTitle: qz.lesson.title,
+        stageId: 'vocab',
+        stageLabel: getModeLabel(qz.mode),
+        diff: diffKey,
+        correct: qz.firstCorrect.size,
+        total: qz.total,
+        seconds: qz.seconds,
+        skipHistoryPush: true
+      });
+    }
     renderHistory();
+    renderAdventureLobby();
 
     const pct = rec.total ? Math.round((rec.firstCorrect / rec.total) * 100) : 0;
     $('finish-summary').innerHTML = `
@@ -1443,9 +1654,60 @@
     stopAllAudio();
     state.quiz = null;
     $('quiz-view').classList.add('hidden');
+    $('stage-listening-view').classList.add('hidden');
+    $('stage-speaking-view').classList.add('hidden');
+    $('stage-sentence-view').classList.add('hidden');
     $('setup-view').classList.remove('hidden');
     renderHistory();
+    renderAdventureLobby();
   }
+
+  /* ==================== WIRE SHARED StageHost HOOKS ==================== */
+  window.__hostSpeak = (text, opts) => {
+    const o = opts || {};
+    speakText(text, o.btnEl || null, o.rate);
+  };
+  window.__hostStopAudio = stopAllAudio;
+  window.__hostPlayTone = playTone;
+  window.__hostShowToast = showToast;
+  window.__hostReturnToLobby = exitQuizToSetup;
+  window.__hostGetVisualHtml = word => {
+    const vis = state.prefs.showVisual !== false && window.WORD_VISUALS
+      ? (window.WORD_VISUALS[word] || window.WORD_VISUALS[String(word || '').toLowerCase()])
+      : null;
+    if (!vis) return '';
+    if (vis.swatch) {
+      return `<div class="q-visual-badge" style="background:${vis.bg}" aria-hidden="true"><span class="q-swatch ${vis.smallDot ? 'small-dot' : ''}" style="background:${vis.swatch}"></span></div>`;
+    }
+    if (vis.emoji) {
+      return `<div class="q-visual-badge" style="background:${vis.bg}" aria-hidden="true">${vis.emoji}</div>`;
+    }
+    return '';
+  };
+  window.__onStageCompleted = payload => {
+    if (!payload.skipHistoryPush) {
+      ensureStudentGuest();
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const diffLbl = (window.StageHost && window.StageHost.DIFF_LABELS[payload.diff]) || '基礎';
+      state.records.push({
+        id: Date.now().toString(36),
+        student: Object.assign({}, state.student),
+        lessonId: payload.lessonId,
+        lessonTitle: payload.lessonTitle,
+        lessonShort: payload.lessonShort,
+        mode: payload.stageId,
+        stageLabel: `${payload.stageLabel}（${diffLbl}）`,
+        total: payload.total,
+        firstCorrect: payload.correct,
+        seconds: payload.seconds || 0,
+        dateStr
+      });
+      saveRecords();
+    }
+    renderHistory();
+    renderAdventureLobby();
+  };
 
   /* ==================== CERTIFICATES (CANVAS) ==================== */
   function drawCertificateBase(ctx, W, H, titleText, subtitleText) {
@@ -1497,7 +1759,7 @@
     ctx.fillText(stuStr, W / 2, 238);
 
     const pct = rec.total ? Math.round((rec.firstCorrect / rec.total) * 100) : 0;
-    const modeLabel = getModeLabel(rec.mode);
+    const modeLabel = rec.stageLabel || getModeLabel(rec.mode);
 
     ctx.font = '24px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     ctx.fillStyle = '#3d3224';
@@ -1797,8 +2059,19 @@
     $('btn-quiz-font-dec').addEventListener('click', () => changeFont(-1));
     $('btn-quiz-font-inc').addEventListener('click', () => changeFont(1));
 
-    // Start Quiz
+    // Start Quiz & Settings toggle
     $('btn-start-quiz').addEventListener('click', startQuiz);
+    if ($('btn-toggle-settings')) {
+      $('btn-toggle-settings').addEventListener('click', () => {
+        $('settings-body').classList.toggle('hidden');
+      });
+    }
+    if ($('select-qr-stage')) {
+      $('select-qr-stage').addEventListener('change', updateQrPreview);
+    }
+    if ($('select-qr-diff')) {
+      $('select-qr-diff').addEventListener('change', updateQrPreview);
+    }
 
     // QR Code Panel
     $('btn-toggle-qr').addEventListener('click', () => {
@@ -1811,6 +2084,7 @@
       state.qr.type = btn.dataset.qrtype;
       setActiveSeg('qr-type-group', 'qrtype', state.qr.type);
       $('qr-custom-words-box').classList.toggle('hidden', state.qr.type !== 'custom');
+      if ($('qr-stage-row')) $('qr-stage-row').classList.toggle('hidden', state.qr.type !== 'assigned');
       updateQrPreview();
     });
 
