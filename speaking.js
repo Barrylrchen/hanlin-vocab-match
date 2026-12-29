@@ -9,8 +9,10 @@
     '🌟 太棒了，講得超流利！',
     '👏 唸得真好聽！'
   ];
+  const IS_ANDROID = /Android/i.test(navigator.userAgent || '');
+  const HAS_MEDIA_REC = !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function');
   const FALLBACK_BANNER_TEXT =
-    '💡 目前裝置不支援語音辨識或未開啟麥克風（例如 iPad / 教室電腦），請先聽示範大聲跟讀，再點下方「自我檢核通過」即可順利過關！';
+    '💡 已自動切換為「無障礙跟讀模式」：直接先聽示範大聲唸出，點下方按鈕即可順利過關（免設定麥克風）！';
 
   const STOP_WORDS = new Set([
     'a', 'an', 'the', 'is', 'am', 'are', 'was', 'were', 'be', 'been', 'being',
@@ -187,6 +189,27 @@
       .stage-speaking .speak-fallback-bar .btn {
         min-height: 44px;
         touch-action: manipulation;
+      }
+      .spk-vol-meter-wrap {
+        width: 100%;
+        max-width: 320px;
+        height: 14px;
+        background: var(--bg-panel);
+        border: 1.5px solid var(--border-color);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .spk-vol-meter-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #22c55e, #facc15, #ef4444);
+        transition: width 0.08s linear;
+      }
+      .spk-replay-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
       }
       .stage-speaking .finish-summary {
         width: 100%;
@@ -381,7 +404,17 @@
       passedCount: 0,
       startTime: Date.now(),
       isListening: false,
-      micBlocked: !SR,
+      micBlocked: !SR && !HAS_MEDIA_REC,
+      recorderMode: !SR && HAS_MEDIA_REC,
+      micPermUnlocked: false,
+      recStream: null,
+      mediaRecorder: null,
+      recChunks: [],
+      recAudioUrl: '',
+      recVolumePeak: 0,
+      recTimer: null,
+      volRaf: null,
+      audioCtx: null,
       activeRec: null,
       stopTimer: null,
       opToken: 0,
@@ -422,9 +455,36 @@
       }
     }
 
+    function stopRecorder(silent) {
+      if (state.recTimer) {
+        clearTimeout(state.recTimer);
+        state.recTimer = null;
+      }
+      if (state.volRaf) {
+        cancelAnimationFrame(state.volRaf);
+        state.volRaf = null;
+      }
+      if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+        try {
+          if (silent) state.mediaRecorder.onstop = null;
+          state.mediaRecorder.stop();
+        } catch (_) {}
+      }
+      state.mediaRecorder = null;
+      if (state.recStream) {
+        try { state.recStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+        state.recStream = null;
+      }
+      if (state.audioCtx) {
+        try { state.audioCtx.close(); } catch (_) {}
+        state.audioCtx = null;
+      }
+    }
+
     function stopAllMedia() {
       state.opToken++;
       abortRecognition();
+      stopRecorder(true);
       if (typeof H.stopAudio === 'function') {
         try { H.stopAudio(); } catch (_) {}
       }
@@ -466,6 +526,11 @@
       state.feedbackType = '';
       state.feedbackMsg = '';
       state.advancing = false;
+      if (state.recAudioUrl) {
+        try { URL.revokeObjectURL(state.recAudioUrl); } catch (_) {}
+        state.recAudioUrl = '';
+      }
+      state.recVolumePeak = 0;
     }
 
     function goNextQuestion() {
@@ -511,8 +576,121 @@
       goNextQuestion();
     }
 
-    function toggleRecognition() {
-      if (!SR || state.micBlocked || state.passed) return;
+    async function toggleRecorderFallback() {
+      if (state.passed) return;
+      if (state.isListening) {
+        state.isListening = false;
+        stopRecorder(false);
+        return;
+      }
+      if (typeof H.stopAudio === 'function') {
+        try { H.stopAudio(); } catch (_) {}
+      }
+      const myToken = ++state.opToken;
+      state.recChunks = [];
+      state.recVolumePeak = 0;
+      if (state.recAudioUrl) {
+        try { URL.revokeObjectURL(state.recAudioUrl); } catch (_) {}
+        state.recAudioUrl = '';
+      }
+
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (_) {
+        if (isStale() || state.opToken !== myToken) return;
+        state.micBlocked = true;
+        state.isListening = false;
+        render();
+        return;
+      }
+      if (isStale() || state.opToken !== myToken) {
+        stream.getTracks().forEach(t => t.stop());
+        return;
+      }
+
+      state.recStream = stream;
+      state.isListening = true;
+      state.feedbackType = '';
+      state.feedbackMsg = '';
+      render();
+
+      // Live volume meter so Android/iPad students immediately see mic activity
+      try {
+        const AC = global.AudioContext || global.webkitAudioContext;
+        if (AC) {
+          const ctx = new AC();
+          state.audioCtx = ctx;
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          const dataArr = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            if (!state.isListening || isStale() || state.opToken !== myToken) return;
+            analyser.getByteTimeDomainData(dataArr);
+            let maxDev = 0;
+            for (let i = 0; i < dataArr.length; i++) {
+              const d = Math.abs(dataArr[i] - 128);
+              if (d > maxDev) maxDev = d;
+            }
+            const pct = Math.min(100, Math.round((maxDev / 60) * 100));
+            if (pct > state.recVolumePeak) state.recVolumePeak = pct;
+            const bar = containerEl.querySelector('.spk-vol-meter-fill');
+            if (bar) bar.style.width = `${pct}%`;
+            state.volRaf = requestAnimationFrame(tick);
+          };
+          tick();
+        }
+      } catch (_) {}
+
+      try {
+        if (typeof global.MediaRecorder !== 'undefined') {
+          const mr = new global.MediaRecorder(stream);
+          state.mediaRecorder = mr;
+          mr.ondataavailable = e => {
+            if (e.data && e.data.size > 0) state.recChunks.push(e.data);
+          };
+          mr.onstop = () => {
+            if (isStale() || state.opToken !== myToken) return;
+            state.isListening = false;
+            if (state.recChunks.length) {
+              const blob = new Blob(state.recChunks, { type: mr.mimeType || 'audio/webm' });
+              state.recAudioUrl = URL.createObjectURL(blob);
+            }
+            if (state.recVolumePeak >= 8 || state.recChunks.length > 0) {
+              markPassedByVoice();
+            } else {
+              state.feedbackType = 'retry';
+              state.feedbackMsg = '聲音有點小喔～請靠近麥克風再大聲唸一次，或點下方「自我檢核通過」！';
+              render();
+            }
+          };
+          mr.start();
+        }
+      } catch (_) {}
+
+      // Auto-stop after 3.2 seconds so students never have to fumble stopping on tablets
+      state.recTimer = setTimeout(() => {
+        if (state.isListening && !isStale() && state.opToken === myToken) {
+          state.isListening = false;
+          if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+            stopRecorder(false);
+          } else {
+            stopRecorder(true);
+            markPassedByVoice();
+          }
+        }
+      }, 3200);
+    }
+
+    async function toggleRecognition() {
+      if (state.passed) return;
+      if (state.recorderMode) {
+        toggleRecorderFallback();
+        return;
+      }
+      if (!SR || state.micBlocked) return;
 
       if (state.isListening && state.activeRec) {
         const rec = state.activeRec;
@@ -543,18 +721,38 @@
       const q = questions[state.index];
       if (!q) return;
 
+      // On Android tablets, pre-requesting getUserMedia once ensures OS mic permission is granted
+      if (IS_ANDROID && HAS_MEDIA_REC && !state.micPermUnlocked) {
+        try {
+          const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+          tmp.getTracks().forEach(t => t.stop());
+          state.micPermUnlocked = true;
+        } catch (_) {
+          if (isStale() || state.opToken !== myToken) return;
+          state.micBlocked = true;
+          render();
+          return;
+        }
+        if (isStale() || state.opToken !== myToken) return;
+      }
+
       let rec;
       try {
         rec = new SR();
       } catch (_) {
-        state.micBlocked = true;
-        render();
+        if (HAS_MEDIA_REC) {
+          state.recorderMode = true;
+          toggleRecorderFallback();
+        } else {
+          state.micBlocked = true;
+          render();
+        }
         return;
       }
 
       rec.lang = 'en-US';
-      rec.interimResults = true;
-      rec.maxAlternatives = 3;
+      rec.interimResults = !IS_ANDROID;
+      rec.maxAlternatives = 5;
       rec.continuous = false;
 
       state.activeRec = rec;
@@ -619,7 +817,21 @@
         state.activeRec = null;
 
         const err = event && event.error ? String(event.error) : '';
-        if (err === 'not-allowed' || err === 'audio-capture' || err === 'service-not-allowed') {
+        if (err === 'service-not-allowed' || err === 'audio-capture' || err === 'network') {
+          // Seamlessly switch Android tablets to MediaRecorder volume+playback mode instead of failing!
+          if (HAS_MEDIA_REC) {
+            state.recorderMode = true;
+            state.isInterim = false;
+            showToastSafe('已自動切換為平板錄音跟讀模式！');
+            toggleRecorderFallback();
+            return;
+          }
+          state.micBlocked = true;
+          state.isInterim = false;
+          render();
+          return;
+        }
+        if (err === 'not-allowed') {
           state.micBlocked = true;
           state.isInterim = false;
           render();
@@ -812,19 +1024,31 @@
 
       const fallbackBannerHtml = state.micBlocked
         ? `<div class="spk-fallback-banner">${esc(FALLBACK_BANNER_TEXT)}</div>`
-        : '';
+        : (state.recorderMode
+            ? `<div class="spk-fallback-banner">🎙️ 平板錄音跟讀模式：點擊紅色麥克風大聲唸出英文，系統偵測到聲音即自動過關，還能重聽自己的發音！</div>`
+            : '');
 
       const micLabel = state.micBlocked
-        ? '🎙️ 麥克風無法使用（請用下方自我檢核）'
+        ? '🎙️ 請使用下方「自我檢核通過」'
         : state.isListening
-          ? '🎙️ 正在聆聽中...（點擊停止）'
-          : '🎙️ 點擊開始唸';
+          ? (state.recorderMode ? '⏹️ 正在錄音中...（點擊停止）' : '🎙️ 正在聆聽中...（點擊停止）')
+          : (state.recorderMode ? '🎙️ 點擊開始錄音跟讀' : '🎙️ 點擊開始唸');
+
+      const volMeterHtml = (state.recorderMode && state.isListening)
+        ? `<div class="spk-vol-meter-wrap"><div class="spk-vol-meter-fill"></div></div>`
+        : '';
+
+      const replayOwnHtml = state.recAudioUrl
+        ? `<div class="spk-replay-row"><button type="button" class="btn btn-outline btn-sm" data-action="replay-own">▶️ 聽聽看自己剛剛唸的</button></div>`
+        : '';
 
       const transcriptHtml = state.transcript
         ? `你唸的是：<span class="spk-transcript-text ${state.isInterim ? 'spk-transcript-interim' : ''}">${esc(state.transcript)}</span>`
         : (state.micBlocked
             ? '請先聽上方示範發音，大聲唸出來後點擊「自我檢核通過」'
-            : '按下麥克風後，對著裝置大聲唸出英文～');
+            : state.recorderMode
+              ? '按下麥克風大聲唸出英文（3 秒自動停止收音並過關）'
+              : '按下麥克風後，對著裝置大聲唸出英文～');
 
       let feedbackHtml = '';
       if (state.feedbackType === 'ok') {
@@ -870,6 +1094,8 @@
                     ${state.micBlocked ? 'disabled' : ''}
                   >${esc(micLabel)}</button>
                 ` : ''}
+                ${volMeterHtml}
+                ${replayOwnHtml}
                 <div class="speak-transcript">${transcriptHtml}</div>
                 ${feedbackHtml}
               </div>
@@ -897,6 +1123,16 @@
       const micBtn = containerEl.querySelector('[data-action="mic"]');
       if (micBtn) {
         micBtn.addEventListener('click', toggleRecognition);
+      }
+
+      const replayOwnBtn = containerEl.querySelector('[data-action="replay-own"]');
+      if (replayOwnBtn && state.recAudioUrl) {
+        replayOwnBtn.addEventListener('click', () => {
+          try {
+            const a = new Audio(state.recAudioUrl);
+            a.play();
+          } catch (_) {}
+        });
       }
 
       const nextBtn = containerEl.querySelector('[data-action="next"]');
