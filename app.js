@@ -608,6 +608,143 @@
     }
   }
 
+  let selectedChestStageId = null;
+  let lobbyScreen = 'world'; // 'world' (大海藏寶圖) | 'island' (沙灘4寶箱)
+  let isSailingAnim = false;
+
+  function buildSkullFlagSvg(size) {
+    const s = size || 40;
+    return `<svg viewBox="0 0 48 48" width="${s}" height="${s}" aria-hidden="true">
+      <!-- Wooden pole -->
+      <rect x="7" y="5" width="3.5" height="39" rx="1.5" fill="#78350f" stroke="#451a03" stroke-width="1"/>
+      <circle cx="8.75" cy="5" r="3" fill="#facc15" stroke="#78350f" stroke-width="1"/>
+      <!-- Waving black pirate flag -->
+      <path d="M10.5 8 Q24 5 39 10 Q36 18 39 26 Q24 22 10.5 26 Z" fill="#111827" stroke="#facc15" stroke-width="1.5"/>
+      <!-- Crossbones -->
+      <line x1="18" y1="21" x2="31" y2="13" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="18" y1="13" x2="31" y2="21" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+      <!-- Skull -->
+      <circle cx="24.5" cy="15.5" r="4.5" fill="#ffffff"/>
+      <rect x="22" y="18.5" width="5" height="2.8" rx="1" fill="#ffffff"/>
+      <circle cx="23" cy="15.2" r="1.1" fill="#111827"/>
+      <circle cx="26" cy="15.2" r="1.1" fill="#111827"/>
+    </svg>`;
+  }
+
+  function buildChestSvg(isOpenVisual) {
+    return `<svg viewBox="0 0 80 76" width="78" height="72" aria-hidden="true">
+      <!-- Golden glow + coins + gem (revealed when lid opens!) -->
+      <g class="chest-treasure-glow">
+        <circle cx="40" cy="30" r="24" fill="#fde047" opacity="0.5"/>
+        <circle cx="28" cy="35" r="6" fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/>
+        <circle cx="40" cy="32" r="7" fill="#fde047" stroke="#ca8a04" stroke-width="1.5"/>
+        <circle cx="52" cy="35" r="6" fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/>
+        <polygon points="40,18 45,25 40,30 35,25" fill="#38bdf8" stroke="#0284c7" stroke-width="1.5"/>
+        <text x="11" y="18" font-size="11">✨</text>
+        <text x="58" y="18" font-size="11">✨</text>
+      </g>
+      <!-- Animated Chest Lid -->
+      <g class="chest-lid-group">
+        <path d="M12 36 C12 18, 68 18, 68 36 Z" fill="#92400e" stroke="#451a03" stroke-width="2.5"/>
+        <rect x="24" y="21" width="7" height="15" fill="#d97706"/>
+        <rect x="49" y="21" width="7" height="15" fill="#d97706"/>
+        <rect x="12" y="33" width="56" height="5" fill="#f59e0b" stroke="#451a03" stroke-width="1.8"/>
+      </g>
+      <!-- Chest Base -->
+      <rect x="12" y="36" width="56" height="30" rx="5" fill="#b45309" stroke="#451a03" stroke-width="2.5"/>
+      <rect x="12" y="36" width="56" height="7" fill="#f59e0b" stroke="#451a03" stroke-width="2"/>
+      <!-- Golden Lock -->
+      <rect x="33" y="34" width="14" height="16" rx="3" fill="#fde047" stroke="#78350f" stroke-width="2"/>
+      ${isOpenVisual ? '' : '<circle cx="40" cy="41" r="2.3" fill="#78350f"/><rect x="39" y="42" width="2" height="4.5" fill="#78350f"/>'}
+    </svg>`;
+  }
+
+  function positionPirateShipAtLesson(lessonId, animate) {
+    const ship = $('pirate-ship');
+    const stage = $('ocean-stage');
+    if (!ship || !stage) return;
+    const node = stage.querySelector(`.world-island-node[data-lesson="${lessonId}"]`) || stage.querySelector('.world-island-node');
+    if (!node) return;
+    const targetLeft = Math.max(4, node.offsetLeft + node.offsetWidth / 2 - 29);
+    const targetTop = Math.max(0, node.offsetTop - 16);
+    const curLeft = parseFloat(ship.style.left) || 0;
+    ship.classList.toggle('face-left', targetLeft < curLeft);
+    if (!animate) {
+      const prevTrans = ship.style.transition;
+      ship.style.transition = 'none';
+      ship.style.left = `${targetLeft}px`;
+      ship.style.top = `${targetTop}px`;
+      void ship.offsetWidth;
+      ship.style.transition = prevTrans;
+    } else {
+      ship.classList.add('sailing');
+      ship.style.left = `${targetLeft}px`;
+      ship.style.top = `${targetTop}px`;
+    }
+  }
+
+  function enterIslandWithPortal(lesson) {
+    if (isSailingAnim) return;
+    isSailingAnim = true;
+    playTone(true);
+
+    // Phase 1: Pirate ship sails across the ocean to the clicked island (~820ms)
+    positionPirateShipAtLesson(lesson.id, true);
+
+    setTimeout(() => {
+      const ship = $('pirate-ship');
+      if (ship) ship.classList.remove('sailing');
+
+      // Phase 2: Camera zooms/flies from afar onto the island's sandy beach (~720ms)
+      const portal = $('map-portal-overlay');
+      const lbl = $('portal-label');
+      if (lbl) lbl.textContent = `⛵ 抵達 ${lesson.shortTitle}，飛向寶藏沙灘...`;
+      if (portal) portal.classList.remove('hidden');
+
+      setTimeout(() => {
+        lobbyScreen = 'island';
+        selectedChestStageId = null;
+        $('select-lesson').value = lesson.id;
+        onLessonChanged(true);
+        if (portal) portal.classList.add('hidden');
+        isSailingAnim = false;
+        const islandEl = $('map-island-screen');
+        if (islandEl) {
+          islandEl.classList.remove('entering');
+          void islandEl.offsetWidth;
+          islandEl.classList.add('entering');
+        }
+      }, 720);
+    }, 840);
+  }
+
+  function renderChestLaunchBar(curLesson) {
+    const bar = $('chest-launch-bar');
+    if (!bar) return;
+    if (!selectedChestStageId) {
+      bar.classList.add('hidden');
+      return;
+    }
+    const st = STAGE_DEFS.find(s => s.id === selectedChestStageId) || STAGE_DEFS[0];
+    const prog = window.StageHost.getStageProgress(curLesson.id, st.id);
+    const isOpened = prog.bestStars > 0;
+    bar.classList.remove('hidden');
+    bar.innerHTML = `
+      <div class="chest-launch-info">
+        <strong>${st.icon} ${escHtml(st.title)} ${isOpened ? '（已開啟 ' + window.StageHost.renderStarsText(prog.bestStars, 3) + '）' : '（寶箱已打開，選擇難度出發！）'}</strong>
+        <p>${escHtml(st.desc)}</p>
+      </div>
+      <div class="chest-launch-btns">
+        <button type="button" class="stage-go-btn basic" data-stage="${st.id}" data-diff="basic">🟢 基礎・${st.subLabels.basic}</button>
+        <button type="button" class="stage-go-btn advanced" data-stage="${st.id}" data-diff="advanced">🟠 進階・${st.subLabels.advanced}</button>
+        <button type="button" class="stage-go-btn hard" data-stage="${st.id}" data-diff="hard">🔴 困難・${st.subLabels.hard}</button>
+      </div>
+    `;
+    bar.querySelectorAll('.stage-go-btn').forEach(b => {
+      b.addEventListener('click', () => launchStage(b.dataset.stage, b.dataset.diff));
+    });
+  }
+
   function renderAdventureLobby() {
     if (!window.StageHost) return;
     const all = getAllLessons();
@@ -617,78 +754,101 @@
     const badge = $('grand-stars-badge');
     if (badge) badge.textContent = `⭐ ${grandStars} / ${grandMax} 顆星`;
 
-    // Render World Map (each lesson = major world)
+    const worldEl = $('map-world-screen');
+    const islandEl = $('map-island-screen');
+    if (worldEl && islandEl) {
+      worldEl.classList.toggle('hidden', lobbyScreen !== 'world');
+      islandEl.classList.toggle('hidden', lobbyScreen !== 'island');
+    }
+
+    // 1. Level 1: Ocean Treasure Map Islands + Skull Pirate Flag on captured islands
     const mapGrid = $('lesson-map-grid');
     if (mapGrid) {
       mapGrid.innerHTML = '';
       all.forEach(lesson => {
         const stars = window.StageHost.getLessonTotalStars(lesson.id);
-        const isActive = lesson.id === state.prefs.lessonId;
+        let opened = 0;
+        STAGE_DEFS.forEach(st => {
+          if (window.StageHost.getStageProgress(lesson.id, st.id).bestStars > 0) opened++;
+        });
+        const allCleared = opened === 4;
+        const subTitle = lesson.title.includes('｜') ? lesson.title.split('｜')[1] : `${lesson.items.length}題`;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'lesson-world-card' + (isActive ? ' active' : '');
-        const subTitle = lesson.title.includes('｜') ? lesson.title.split('｜')[1] : `${lesson.items.length}題`;
-        const dotLabels = [
-          { id: 'vocab', lbl: '讀' },
-          { id: 'listening', lbl: '聽' },
-          { id: 'speaking', lbl: '說' },
-          { id: 'sentence', lbl: '寫' }
-        ];
-        const dotsHtml = dotLabels.map(d => {
-          const cleared = window.StageHost.getStageProgress(lesson.id, d.id).bestStars > 0;
-          return `<span class="world-dot ${cleared ? 'cleared' : ''}">${d.lbl}</span>`;
-        }).join('');
-
+        btn.dataset.lesson = lesson.id;
+        btn.className = 'world-island-node' + (allCleared ? ' all-cleared' : '');
         btn.innerHTML = `
-          <div class="world-top">
-            <span class="world-name">${escHtml(lesson.shortTitle)}</span>
-            <span class="world-stars">⭐ ${stars}/12</span>
+          ${allCleared ? `<div class="skull-flag-badge" title="已插上海盜旗佔領！">${buildSkullFlagSvg(44)}</div>` : ''}
+          <div class="island-icon">🏝️</div>
+          <div class="island-title">${escHtml(lesson.shortTitle)}</div>
+          <div class="island-sub">${escHtml(subTitle)}</div>
+          <div class="island-meta-row">
+            <span class="island-tab-stars">⭐ ${stars}/12</span>
+            <span class="island-chests-tag">${allCleared ? '🏴‍☠️ 已佔領' : `🧰 ${opened}/4`}</span>
           </div>
-          <div class="world-sub">${escHtml(subTitle)}</div>
-          <div class="world-dots">${dotsHtml}</div>
         `;
-        btn.addEventListener('click', () => {
-          $('select-lesson').value = lesson.id;
-          onLessonChanged(true);
-        });
+        btn.addEventListener('click', () => enterIslandWithPortal(lesson));
         mapGrid.appendChild(btn);
       });
+      if (lobbyScreen === 'world') {
+        requestAnimationFrame(() => positionPirateShipAtLesson(state.prefs.lessonId, false));
+      }
     }
 
-    // Render 4 Mini-Stage Cards for currently selected lesson
+    // 2. Level 2: Sandy Beach with 4 Animated Treasure Chests + Captured Skull Flag
     const curLesson = getLessonById(state.prefs.lessonId);
     const curTotal = window.StageHost.getLessonTotalStars(curLesson.id);
+    let openedCount = 0;
+    STAGE_DEFS.forEach(st => {
+      if (window.StageHost.getStageProgress(curLesson.id, st.id).bestStars > 0) openedCount++;
+    });
+
     const titleEl = $('current-lesson-stage-title');
-    if (titleEl) titleEl.textContent = `🎮 ${curLesson.title} — 四大聽說讀寫小關卡`;
+    if (titleEl) titleEl.textContent = `🏝️ ${curLesson.title}`;
     const pillEl = $('current-lesson-stars-pill');
     if (pillEl) pillEl.textContent = `⭐ ${curTotal} / 12 顆星`;
+    const chestPill = $('current-lesson-chests-pill');
+    if (chestPill) {
+      chestPill.textContent = openedCount === 4 ? '🏴‍☠️ 本島已佔領！' : `🧰 已開啟 ${openedCount} / 4 箱`;
+    }
+    const beachFlag = $('beach-captured-flag');
+    if (beachFlag) {
+      if (openedCount === 4) {
+        beachFlag.classList.remove('hidden');
+        beachFlag.innerHTML = `${buildSkullFlagSvg(34)} <span>已插上海盜旗・佔領 ${escHtml(curLesson.shortTitle)}！</span>`;
+      } else {
+        beachFlag.classList.add('hidden');
+      }
+    }
 
     const grid = $('stage-cards-grid');
     if (grid) {
       grid.innerHTML = '';
-      STAGE_DEFS.forEach(st => {
+      STAGE_DEFS.forEach((st, idx) => {
         const prog = window.StageHost.getStageProgress(curLesson.id, st.id);
-        const box = document.createElement('div');
-        box.className = 'stage-card-box';
-        box.innerHTML = `
-          <div class="stage-card-top">
-            <span class="stage-card-icon">${st.icon}</span>
-            <span class="stage-card-stars" title="最高獲得星數">${window.StageHost.renderStarsText(prog.bestStars, 3)}</span>
-          </div>
-          <div class="stage-card-title">${escHtml(st.title)}</div>
-          <div class="stage-card-desc">${escHtml(st.desc)}</div>
-          <div class="stage-diff-btns">
-            <button type="button" class="stage-go-btn basic" data-stage="${st.id}" data-diff="basic">🟢 基礎<small>${st.subLabels.basic}</small></button>
-            <button type="button" class="stage-go-btn advanced" data-stage="${st.id}" data-diff="advanced">🟠 進階<small>${st.subLabels.advanced}</small></button>
-            <button type="button" class="stage-go-btn hard" data-stage="${st.id}" data-diff="hard">🔴 困難<small>${st.subLabels.hard}</small></button>
-          </div>
+        const isOpened = prog.bestStars > 0;
+        const isSelected = st.id === selectedChestStageId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chest-station' + (isOpened ? ' opened' : '') + (isSelected ? ' selected just-opened' : '');
+        const shortName = st.id === 'vocab' ? '單字寶箱' : st.id === 'listening' ? '聽力寶箱' : st.id === 'speaking' ? '口說寶箱' : '造句寶箱';
+        btn.innerHTML = `
+          <span class="chest-step-num">寶箱 ${idx + 1}</span>
+          <div class="chest-svg-wrap">${buildChestSvg(isOpened || isSelected)}</div>
+          <div class="chest-title">${st.icon} ${shortName}</div>
+          <div class="chest-stars">${window.StageHost.renderStarsText(prog.bestStars, 3)}</div>
+          <div class="chest-status-tag">${isOpened ? '✨ 寶箱已開啟' : isSelected ? '🔓 寶箱打開中！' : '🔒 點擊開啟寶箱'}</div>
         `;
-        box.querySelectorAll('.stage-go-btn').forEach(b => {
-          b.addEventListener('click', () => launchStage(b.dataset.stage, b.dataset.diff));
+        btn.addEventListener('click', () => {
+          selectedChestStageId = st.id;
+          playTone(true);
+          renderAdventureLobby();
         });
-        grid.appendChild(box);
+        grid.appendChild(btn);
       });
     }
+
+    renderChestLaunchBar(curLesson);
   }
 
   function populateLessonSelect() {
@@ -934,6 +1094,8 @@
     state.prefs.mode = mode;
 
     $('select-lesson').value = lessonId;
+    lobbyScreen = 'island';
+    selectedChestStageId = rawStage || 'vocab';
     onLessonChanged(false);
     $('input-from').value = from;
     $('input-to').value = to;
@@ -2059,12 +2221,36 @@
     $('btn-quiz-font-dec').addEventListener('click', () => changeFont(-1));
     $('btn-quiz-font-inc').addEventListener('click', () => changeFont(1));
 
-    // Start Quiz & Settings toggle
+    // Start Quiz & Collapsible Lobby Tool Panels
     $('btn-start-quiz').addEventListener('click', startQuiz);
-    if ($('btn-toggle-settings')) {
-      $('btn-toggle-settings').addEventListener('click', () => {
-        $('settings-body').classList.toggle('hidden');
+    if ($('btn-back-world-map')) {
+      $('btn-back-world-map').addEventListener('click', () => {
+        lobbyScreen = 'world';
+        selectedChestStageId = null;
+        renderAdventureLobby();
       });
+    }
+    const togglePanel = secId => {
+      const el = $(secId);
+      if (!el) return;
+      const wasHidden = el.classList.contains('hidden');
+      el.classList.toggle('hidden');
+      if (wasHidden) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+    if ($('btn-toggle-settings')) {
+      $('btn-toggle-settings').addEventListener('click', () => togglePanel('settings-card-section'));
+    }
+    if ($('btn-close-settings')) {
+      $('btn-close-settings').addEventListener('click', () => $('settings-card-section').classList.add('hidden'));
+    }
+    if ($('btn-toggle-qr-card')) {
+      $('btn-toggle-qr-card').addEventListener('click', () => {
+        togglePanel('qr-card-section');
+        updateQrPreview();
+      });
+    }
+    if ($('btn-toggle-history')) {
+      $('btn-toggle-history').addEventListener('click', () => togglePanel('history-card-section'));
     }
     if ($('select-qr-stage')) {
       $('select-qr-stage').addEventListener('change', updateQrPreview);
