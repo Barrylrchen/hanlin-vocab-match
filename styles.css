@@ -1462,6 +1462,591 @@ html[data-theme="vivid"] .stage-topbar .tool-btn.active {
 @media (max-width: 640px) {
   .stage-options { grid-template-columns: 1fr; }
 }
+
+/* ================= TREASURE MAP LOBBY ================= */
+.treasure-lobby-card {
+  padding: 16px 18px;
+}
+.island-tabs-wrap {
+  overflow-x: auto;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+.island-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.island-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 2px solid var(--border-color);
+  background: var(--bg-panel);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.88em;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.12s, border-color 0.12s;
+  white-space: nowrap;
+}
+.island-tab-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--primary);
+}
+.island-tab-btn.active {
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: #ffffff;
+  border-color: #1d4ed8;
+  box-shadow: 0 3px 0 #1e40af;
+}
+.island-tab-stars {
+  font-size: 0.85em;
+  background: rgba(254, 240, 138, 0.92);
+  color: #854d0e;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.treasure-map-board {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(254, 240, 138, 0.72), transparent 36%),
+    radial-gradient(circle at 88% 80%, rgba(186, 230, 253, 0.65), transparent 40%),
+    linear-gradient(145deg, #fef3c7 0%, #fde68a 45%, #fed7aa 100%);
+  border: 3px solid #d97706;
+  border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow: inset 0 0 28px rgba(180, 83, 9, 0.18), 0 6px 18px rgba(180, 83, 9, 0.15);
+  position: relative;
+}
+.treasure-map-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.treasure-map-header h2 {
+  margin: 0;
+  font-size: 1.24em;
+  color: #78350f;
+}
+.treasure-hint {
+  margin: 3px 0 0;
+  font-size: 0.86em;
+  color: #92400e;
+  font-weight: 600;
+}
+.treasure-status-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.chest-count-pill {
+  background: #ffffff;
+  color: #9a3412;
+  border: 2px solid #f59e0b;
+  font-weight: 800;
+  font-size: 0.86em;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.treasure-trail-wrap {
+  position: relative;
+  padding: 14px 4px 8px;
+}
+.treasure-path-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+.treasure-chests-row {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.chest-station {
+  background: rgba(255, 255, 255, 0.92);
+  border: 3px solid #f59e0b;
+  border-radius: 18px;
+  padding: 14px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  color: #1f2937;
+  text-align: center;
+  box-shadow: 0 5px 0 #d97706, 0 8px 16px rgba(120, 53, 15, 0.14);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.chest-station:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 0 #d97706, 0 12px 22px rgba(120, 53, 15, 0.2);
+}
+.chest-station.selected {
+  border-color: #2563eb;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28), 0 6px 0 #1d4ed8;
+  transform: translateY(-3px);
+}
+.chest-station.opened {
+  background: linear-gradient(180deg, #ffffff 0%, #fef9c3 100%);
+  border-color: #16a34a;
+  box-shadow: 0 5px 0 #15803d, 0 8px 18px rgba(22, 163, 74, 0.22);
+}
+.chest-step-num {
+  font-size: 0.76em;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #ffedd5;
+  color: #c2410c;
+}
+.chest-station.opened .chest-step-num {
+  background: #dcfce7;
+  color: #15803d;
+}
+.chest-svg-wrap {
+  width: 78px;
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.chest-station.opened .chest-svg-wrap {
+  animation: chestGlow 2.4s ease-in-out infinite;
+}
+@keyframes chestGlow {
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(250, 204, 21, 0.55)); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.95)); transform: scale(1.05); }
+}
+.chest-title {
+  font-size: 1.02em;
+  font-weight: 800;
+  color: #1e293b;
+}
+.chest-stars {
+  font-size: 1.05em;
+  letter-spacing: 2px;
+}
+.chest-status-tag {
+  font-size: 0.78em;
+  font-weight: 700;
+  color: #92400e;
+}
+.chest-station.opened .chest-status-tag {
+  color: #15803d;
+}
+
+.chest-launch-bar {
+  margin-top: 16px;
+  background: #ffffff;
+  border: 3px solid #2563eb;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.16);
+}
+.chest-launch-info strong {
+  font-size: 1.08em;
+  color: #1d4ed8;
+}
+.chest-launch-info p {
+  margin: 2px 0 0;
+  font-size: 0.85em;
+  color: #475569;
+}
+.chest-launch-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chest-launch-btns .stage-go-btn {
+  padding: 9px 18px;
+  font-size: 0.92em;
+  flex-direction: row;
+  gap: 6px;
+}
+
+.lobby-tools-bar {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+@media (max-width: 760px) {
+  .treasure-chests-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .treasure-path-svg { display: none; }
+}
+
+/* ================= 2-LEVEL WORLD ISLANDS + PORTAL + 3D CHEST ANIMATION ================= */
+.world-islands-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 14px;
+  padding: 6px 2px;
+}
+.world-island-node {
+  background: rgba(255, 255, 255, 0.94);
+  border: 3px solid #f59e0b;
+  border-radius: 20px;
+  padding: 14px 12px;
+  cursor: pointer;
+  font-family: inherit;
+  color: #1e293b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+  box-shadow: 0 5px 0 #d97706, 0 8px 16px rgba(120, 53, 15, 0.14);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.world-island-node:hover {
+  transform: translateY(-5px) scale(1.02);
+  border-color: #2563eb;
+  box-shadow: 0 8px 0 #1d4ed8, 0 14px 24px rgba(37, 99, 235, 0.22);
+}
+.world-island-node.all-cleared {
+  background: linear-gradient(180deg, #ffffff 0%, #fef9c3 100%);
+  border-color: #16a34a;
+  box-shadow: 0 5px 0 #15803d;
+}
+.island-icon { font-size: 2.1em; line-height: 1; }
+.island-title { font-size: 1.04em; font-weight: 800; color: #78350f; }
+.island-sub { font-size: 0.78em; color: #64748b; font-weight: 600; }
+.island-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.island-chests-tag {
+  font-size: 0.76em;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffedd5;
+  color: #c2410c;
+}
+.world-island-node.all-cleared .island-chests-tag {
+  background: #dcfce7;
+  color: #15803d;
+}
+.island-head-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Entrance Animation (Zoom In Island) */
+.island-screen.entering {
+  animation: islandZoomIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes islandZoomIn {
+  0% { opacity: 0; transform: scale(0.92) translateY(14px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Portal Overlay */
+.map-portal-overlay {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.85), rgba(15, 23, 42, 0.92));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2500;
+  animation: portalFade 0.46s ease;
+}
+.portal-card {
+  text-align: center;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  animation: portalPop 0.44s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.portal-compass {
+  font-size: 4.2em;
+  animation: compassSpin 0.5s ease-in-out;
+}
+.portal-label {
+  font-size: 1.55em;
+  font-weight: 800;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+}
+@keyframes portalFade {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 1; }
+}
+@keyframes portalPop {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes compassSpin {
+  0% { transform: rotate(-180deg) scale(0.6); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+/* 3D Animated Treasure Chest Lid */
+.chest-lid-group {
+  transform-origin: 40px 34px;
+  transition: transform 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.chest-station.selected .chest-lid-group,
+.chest-station.opened .chest-lid-group {
+  transform: translateY(-9px) rotate(-14deg) scaleY(0.88);
+}
+.chest-treasure-glow {
+  opacity: 0;
+  transform: scale(0.4);
+  transform-origin: 40px 32px;
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.chest-station.selected .chest-treasure-glow,
+.chest-station.opened .chest-treasure-glow {
+  opacity: 1;
+  transform: scale(1);
+}
+.chest-station.just-opened {
+  animation: chestBounceOpen 0.52s ease;
+}
+@keyframes chestBounceOpen {
+  0%   { transform: scale(1); }
+  20%  { transform: scale(0.95) rotate(-4deg); }
+  45%  { transform: scale(1.06) rotate(4deg); }
+  70%  { transform: scale(1.02) rotate(-2deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+/* ================= OCEAN TREASURE MAP + SAILING PIRATE SHIP + BEACH + SKULL FLAG ================= */
+.ocean-map-board {
+  background:
+    radial-gradient(circle at 18% 25%, rgba(255, 255, 255, 0.25), transparent 34%),
+    radial-gradient(circle at 82% 78%, rgba(56, 189, 248, 0.35), transparent 38%),
+    linear-gradient(155deg, #0284c7 0%, #0ea5e9 46%, #0369a1 100%);
+  border: 4px solid #78350f;
+  border-radius: 22px;
+  padding: 18px 20px;
+  box-shadow: inset 0 0 36px rgba(12, 74, 110, 0.45), 0 8px 22px rgba(12, 74, 110, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+.ocean-map-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.ocean-map-header h2 {
+  margin: 0;
+  color: #fef08a;
+  font-size: 1.24em;
+  text-shadow: 0 2px 6px rgba(15, 23, 42, 0.4);
+}
+.ocean-hint {
+  margin: 3px 0 0;
+  font-size: 0.86em;
+  color: #e0f2fe;
+  font-weight: 600;
+}
+.ocean-legend {
+  background: rgba(15, 23, 42, 0.65);
+  color: #fef08a;
+  border: 1.5px solid rgba(254, 240, 138, 0.6);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.82em;
+  font-weight: 800;
+}
+.ocean-stage {
+  position: relative;
+  min-height: 240px;
+}
+
+/* Sailing Pirate Ship */
+.pirate-ship {
+  position: absolute;
+  left: 20px;
+  top: 10px;
+  z-index: 20;
+  pointer-events: none;
+  transition: left 0.82s cubic-bezier(0.35, 0.05, 0.25, 1), top 0.82s cubic-bezier(0.35, 0.05, 0.25, 1), transform 0.25s ease;
+  filter: drop-shadow(0 6px 8px rgba(15, 23, 42, 0.45));
+  animation: shipBob 2.2s ease-in-out infinite;
+}
+.pirate-ship.face-left svg {
+  transform: scaleX(-1);
+}
+.pirate-ship.sailing {
+  animation: shipSailRock 0.42s ease-in-out infinite;
+}
+@keyframes shipBob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-5px) rotate(3deg); }
+}
+@keyframes shipSailRock {
+  0%, 100% { transform: translateY(0) rotate(-6deg) scale(1.06); }
+  50% { transform: translateY(-7px) rotate(6deg) scale(1.08); }
+}
+
+/* Island Node with Sand Ring & Skull Flag */
+.world-island-node {
+  position: relative;
+  background: radial-gradient(circle at 50% 30%, #fef9c3 0%, #fde68a 68%, #f59e0b 100%);
+  border: 3px solid #92400e;
+  border-radius: 26px;
+}
+.world-island-node.all-cleared {
+  background: radial-gradient(circle at 50% 30%, #fef9c3 0%, #bbf7d0 72%, #22c55e 100%);
+  border-color: #14532d;
+}
+.skull-flag-badge {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
+  animation: flagWave 1.8s ease-in-out infinite;
+  transform-origin: bottom left;
+}
+@keyframes flagWave {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(6deg); }
+}
+
+/* Fly-to-Beach Zoom Transition */
+.fly-beach-scene {
+  text-align: center;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.fly-clouds {
+  font-size: 2.2em;
+  opacity: 0.9;
+  animation: cloudsPart 0.72s ease-out forwards;
+}
+.fly-island-zoom {
+  font-size: 4.5em;
+  animation: islandFlyApproach 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes cloudsPart {
+  0% { transform: scale(0.8); opacity: 0.4; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+@keyframes islandFlyApproach {
+  0% { transform: scale(0.35) translateY(30px); opacity: 0.4; }
+  65% { transform: scale(1.45) translateY(0); opacity: 1; }
+  100% { transform: scale(2.6) translateY(-10px); opacity: 0.95; }
+}
+
+/* Beach Scene (Level 2: Sky + Sea + Golden Sand + 4 Chests) */
+.beach-map-board {
+  background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 24%, #0ea5e9 34%, #fef3c7 42%, #fde68a 72%, #f59e0b 100%);
+  border: 4px solid #b45309;
+  border-radius: 22px;
+  padding: 18px 20px;
+  box-shadow: 0 10px 26px rgba(120, 53, 15, 0.22);
+  position: relative;
+  overflow: hidden;
+}
+.beach-sky-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.88);
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 2px solid rgba(14, 165, 233, 0.35);
+}
+.beach-sky-header h2 {
+  margin: 0;
+  font-size: 1.18em;
+  color: #0c4a6e;
+}
+.beach-hint {
+  margin: 2px 0 0;
+  font-size: 0.84em;
+  color: #0369a1;
+  font-weight: 600;
+}
+.beach-shoreline {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 6px 12px 0;
+  min-height: 46px;
+}
+.beach-palm {
+  font-size: 2.3em;
+  line-height: 1;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.18));
+}
+.beach-captured-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #111827;
+  color: #fef08a;
+  border: 2.5px solid #facc15;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.96em;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.35);
+  animation: flagPlant 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes flagPlant {
+  0% { transform: translateY(-28px) scale(0.5); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.beach-sand-area {
+  padding-top: 8px;
+}
+.island-screen.entering {
+  animation: beachLandIn 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes beachLandIn {
+  0% { opacity: 0; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
 .sentence-zh {
   margin-top: 4px;
   font-size: 0.88em;
